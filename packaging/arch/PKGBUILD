@@ -1,0 +1,80 @@
+# Maintainer: BetterYTM Contributors
+pkgname=betterytm
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="BitChord-inspired YouTube Music & high-fidelity local/WebDAV audio client"
+arch=('x86_64')
+url="https://github.com/hakumai23/betterytm"
+license=('GPL-3.0-only')
+depends=(
+  'gtk3'
+  'alsa-lib'
+  'webkit2gtk-4.1'
+  'mpv'
+)
+optdepends=(
+  'pipewire: PipeWire audio output support'
+  'pipewire-alsa: ALSA compatibility layer for PipeWire'
+)
+makedepends=(
+  'git'
+  'flutter'
+  'rust'
+  'cargo'
+  'cmake'
+  'clang'
+  'ninja'
+  'pkgconf'
+)
+source=("betterytm.desktop")
+sha256sums=('SKIP')
+
+prepare() {
+  rm -rf "$srcdir/$pkgname"
+  mkdir -p "$srcdir/$pkgname"
+  if [[ -n "${BETTERYTM_LOCAL_SRC:-}" && -d "$BETTERYTM_LOCAL_SRC" ]]; then
+    tar -C "$BETTERYTM_LOCAL_SRC" \
+      --exclude=.git --exclude=build --exclude=target \
+      --exclude=packaging/arch/src --exclude=packaging/arch/pkg \
+      -cf - . | tar -C "$srcdir/$pkgname" -xf -
+  else
+    tar -C "$startdir/../.." \
+      --exclude=.git --exclude=build --exclude=target \
+      --exclude=packaging/arch/src --exclude=packaging/arch/pkg \
+      -cf - . | tar -C "$srcdir/$pkgname" -xf -
+  fi
+}
+
+build() {
+  cd "$srcdir/$pkgname"
+  flutter pub get
+  flutter build linux --release
+}
+
+package() {
+  cd "$srcdir/$pkgname"
+  install -dm755 "$pkgdir/usr/lib/$pkgname"
+  cp -a build/linux/x64/release/bundle/* "$pkgdir/usr/lib/$pkgname/"
+
+  install -dm755 "$pkgdir/usr/bin"
+  ln -s "/usr/lib/$pkgname/betterytm" "$pkgdir/usr/bin/$pkgname"
+
+  install -Dm644 "$srcdir/betterytm.desktop" \
+    "$pkgdir/usr/share/applications/betterytm.desktop"
+  install -dm755 "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+  cat > "$pkgdir/usr/share/icons/hicolor/scalable/apps/betterytm.svg" <<'EOF'
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FA243C"/>
+      <stop offset="100%" stop-color="#5E2BFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#g)"/>
+  <path d="M104 176V84l80-16v92" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="88" cy="176" r="20" fill="#fff"/>
+  <circle cx="168" cy="160" r="20" fill="#fff"/>
+</svg>
+EOF
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

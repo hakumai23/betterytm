@@ -1,0 +1,71 @@
+[package]
+name = "betterytm_core"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+flutter_rust_bridge = "=2.13.0"
+anyhow = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "net", "fs", "io-util"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+quick-xml = "0.37"
+regex = "1"
+url = "2"
+urlencoding = "2"
+base64 = "0.22"
+sha1 = "0.10"
+sha2 = "0.10"
+md-5 = "0.10"
+hex = "0.4"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+boa_engine = "0.21"
+tracing = "0.1"
+
+# Audio & DSP
+symphonia = { version = "0.6.1", default-features = false, features = [
+  "flac",
+  "mp3",
+  "aac",
+  "alac",
+  "vorbis",
+  "pcm",
+  "wav",
+  "ogg",
+  "isomp4",
+  "mkv",
+  "aiff",
+] }
+symphonia-adapter-libopus = { version = "0.3.0", features = ["bundled"] }
+cpal = "0.18.2"
+rtrb = "0.3"
+crossbeam-channel = "0.5"
+rustfft = "6"
+lofty = "0.25"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+
+# Networking (native-tls on Apple for SecureTransport fingerprint, rustls-tls elsewhere)
+[target.'cfg(target_vendor = "apple")'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "blocking", "json", "stream", "cookies", "gzip", "deflate", "brotli"] }
+tokio-tungstenite = { version = "0.26", features = ["native-tls"] }
+
+[target.'cfg(not(target_vendor = "apple"))'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking", "json", "stream", "cookies", "gzip", "deflate", "brotli"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

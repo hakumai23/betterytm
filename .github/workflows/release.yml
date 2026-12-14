@@ -1,0 +1,134 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ios-unsigned:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build unsigned iOS app
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign
+      - name: Package unsigned .ipa for AltStore / SideStore / Sideloadly
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -r -9 ../../BetterYTM-ios-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterYTM-ios-unsigned-ipa
+          path: BetterYTM-ios-unsigned.ipa
+
+  linux-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-3-dev \
+            libasound2-dev \
+            libwebkit2gtk-4.1-dev \
+            libmpv-dev \
+            libopus-dev \
+            cmake \
+            clang \
+            ninja-build \
+            pkg-config \
+            file \
+            wget
+      - name: Build Linux release
+        run: |
+          flutter pub get
+          flutter build linux --release
+      - name: Create tar.gz bundle
+        run: |
+          tar -C build/linux/x64/release/bundle -czf BetterYTM-linux-x86_64.tar.gz .
+      - name: Build AppImage
+        run: |
+          chmod +x packaging/appimage/build_appimage.sh
+          ./packaging/appimage/build_appimage.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterYTM-linux-x86_64
+          path: |
+            BetterYTM-linux-x86_64.tar.gz
+            BetterYTM-x86_64.AppImage
+
+  arch-pkg:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Arch build user & dependencies
+        run: |
+          pacman -Syu --noconfirm git rust cargo cmake clang ninja pkgconf gtk3 alsa-lib pipewire webkit2gtk-4.1 mpv opus sqlite namcap tar zstd curl unzip xz which
+          useradd -m builder
+          echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+      - name: Install Flutter SDK for Arch container
+        run: |
+          git clone -b stable --depth 1 https://github.com/flutter/flutter.git /opt/flutter
+          git config --system --add safe.directory /opt/flutter
+          chown -R builder:builder /opt/flutter /github/workspace
+      - name: Build Arch Linux package with makepkg & verify with namcap
+        run: |
+          su - builder -c '
+            set -euo pipefail
+            export PATH="/opt/flutter/bin:$PATH"
+            rm -rf /tmp/betterytm-src /tmp/betterytm-pkgbuild
+            mkdir -p /tmp/betterytm-src /tmp/betterytm-pkgbuild
+            tar -C /github/workspace \
+              --exclude=.git --exclude=build --exclude=target \
+              --exclude=packaging/arch/src --exclude=packaging/arch/pkg \
+              -cf - . | tar -C /tmp/betterytm-src -xf -
+            cp /github/workspace/packaging/arch/PKGBUILD /github/workspace/packaging/arch/betterytm.desktop /tmp/betterytm-pkgbuild/
+            cd /tmp/betterytm-pkgbuild
+            BETTERYTM_LOCAL_SRC="/tmp/betterytm-src" makepkg -f --noconfirm
+            namcap betterytm-*.pkg.tar.zst
+            cp betterytm-*.pkg.tar.zst /github/workspace/
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterYTM-arch-pkg
+          path: betterytm-*.pkg.tar.zst
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ios-unsigned, linux-bundle, arch-pkg]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/BetterYTM-ios-unsigned.ipa
+            artifacts/BetterYTM-linux-x86_64.tar.gz
+            artifacts/BetterYTM-x86_64.AppImage
+            artifacts/betterytm-*.pkg.tar.zst

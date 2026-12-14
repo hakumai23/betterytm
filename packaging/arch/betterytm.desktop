@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=BetterYTM
+Comment=BitChord-inspired YouTube Music & Hi-Res Audio Client
+Exec=betterytm %U
+Icon=betterytm
+Terminal=false
+Categories=AudioVideo;Audio;Music;Player;
+StartupWMClass=com.betterytm.betterytm
+Keywords=music;youtube;lyrics;audio;

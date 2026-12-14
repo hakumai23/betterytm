@@ -1,0 +1,10 @@
+pub mod analysis;
+pub mod api;
+pub mod audio;
+pub mod desktop;
+mod frb_generated;
+pub mod innertube;
+pub mod lyrics;
+pub mod sources;
+pub mod storage;
+pub mod sync;
