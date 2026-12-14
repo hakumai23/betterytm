@@ -93,16 +93,18 @@ jobs:
         run: |
           git clone -b stable --depth 1 https://github.com/flutter/flutter.git /opt/flutter
           git config --system --add safe.directory /opt/flutter
-          chown -R builder:builder /opt/flutter /github/workspace
+          chown -R builder:builder /opt/flutter
       - name: Build Arch Linux package with makepkg & verify with namcap
+        shell: bash
         run: |
+          set -euo pipefail
           rm -rf /tmp/betterytm-src /tmp/betterytm-pkgbuild
           mkdir -p /tmp/betterytm-src /tmp/betterytm-pkgbuild
-          tar -C /github/workspace \
+          tar -C "$GITHUB_WORKSPACE" \
             --exclude=.git --exclude=build --exclude=target \
             --exclude=packaging/arch/src --exclude=packaging/arch/pkg \
             -cf - . | tar -C /tmp/betterytm-src -xf -
-          cp /github/workspace/packaging/arch/PKGBUILD /github/workspace/packaging/arch/betterytm.desktop /tmp/betterytm-pkgbuild/
+          cp "$GITHUB_WORKSPACE/packaging/arch/PKGBUILD" "$GITHUB_WORKSPACE/packaging/arch/betterytm.desktop" /tmp/betterytm-pkgbuild/
           if [[ "${GITHUB_REF_NAME:-}" == v* ]]; then
             TAG_VER="${GITHUB_REF_NAME#v}"
             sed -i "s/^pkgver=.*/pkgver=${TAG_VER//-/_}/" /tmp/betterytm-pkgbuild/PKGBUILD
@@ -114,8 +116,8 @@ jobs:
             cd /tmp/betterytm-pkgbuild
             BETTERYTM_LOCAL_SRC="/tmp/betterytm-src" makepkg -fd --noconfirm
             namcap betterytm-*.pkg.tar.zst
-            cp betterytm-*.pkg.tar.zst /github/workspace/
           '
+          cp /tmp/betterytm-pkgbuild/betterytm-*.pkg.tar.zst "$GITHUB_WORKSPACE/"
       - uses: actions/upload-artifact@v4
         with:
           name: BetterYTM-arch-pkg
