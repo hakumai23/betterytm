@@ -28,6 +28,7 @@ makedepends=(
 )
 source=("betterytm.desktop")
 sha256sums=('SKIP')
+options=('!lto' '!debug')
 
 prepare() {
   rm -rf "$srcdir/$pkgname"
@@ -48,13 +49,13 @@ prepare() {
 build() {
   cd "$srcdir/$pkgname"
   flutter pub get
-  flutter build linux --release
+  CFLAGS="${CFLAGS} -fPIC" flutter build linux --release
 }
 
 package() {
   cd "$srcdir/$pkgname"
   install -dm755 "$pkgdir/usr/lib/$pkgname"
-  cp -a build/linux/x64/release/bundle/* "$pkgdir/usr/lib/$pkgname/"
+  cp -dr --no-preserve=ownership build/linux/x64/release/bundle/* "$pkgdir/usr/lib/$pkgname/"
 
   install -dm755 "$pkgdir/usr/bin"
   ln -s "/usr/lib/$pkgname/betterytm" "$pkgdir/usr/bin/$pkgname"
